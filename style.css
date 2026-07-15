@@ -1,0 +1,506 @@
+// --- Core state ---
+const state = {
+  pinCorrect: false,
+  questionCorrect: false,
+  puzzleSolved: false,
+  playlistPlayed: false,
+  letterRevealed: false,
+  finalOpened: false,
+};
+
+// --- DOM references ---
+const loadingScreen = document.getElementById('loading-screen');
+const sections = Array.from(document.querySelectorAll('.section'));
+const pinForm = document.getElementById('pin-form');
+const pinInput = document.getElementById('pin-input');
+const pinMessage = document.getElementById('pin-message');
+const optionButtons = document.querySelectorAll('.option-button');
+const questionMessage = document.getElementById('question-message');
+const puzzleBoard = document.getElementById('puzzle-board');
+const puzzleMessage = document.getElementById('puzzle-message');
+const celebrationLayer = document.getElementById('celebration-layer');
+const playlistButton = document.getElementById('playlist-continue');
+const letterText = document.getElementById('letter-text');
+const letterCursor = document.getElementById('letter-cursor');
+const finalButton = document.getElementById('final-button');
+const finalMessage = document.getElementById('final-message');
+const floatingLayer = document.getElementById('floating-layer');
+const petalLayer = document.getElementById('petal-layer');
+
+// --- Utility helpers ---
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function vibrate(pattern = [140, 60, 140]) {
+  if (navigator.vibrate) {
+    navigator.vibrate(pattern);
+  }
+}
+
+function showSection(id) {
+  sections.forEach((section) => section.classList.remove('active'));
+  const nextSection = document.getElementById(id);
+  if (nextSection) {
+    nextSection.classList.add('active');
+    const behavior = reduceMotion ? 'auto' : 'smooth';
+    nextSection.scrollIntoView({ behavior, block: 'start' });
+  }
+}
+
+function setMessage(element, text, tone = 'neutral') {
+  element.textContent = text;
+  element.style.color = tone === 'success' ? '#7a3552' : tone === 'error' ? '#a04356' : '#7b5f63';
+}
+
+function createFloatingHearts(count = 16) {
+  const fragment = document.createDocumentFragment();
+  for (let index = 0; index < count; index += 1) {
+    const heart = document.createElement('div');
+    heart.className = 'heart';
+    heart.textContent = '♡';
+    heart.style.left = `${Math.random() * 100}%`;
+    heart.style.top = `${Math.random() * 100}%`;
+    heart.style.fontSize = `${0.9 + Math.random() * 1.1}rem`;
+    heart.style.setProperty('--drift', `${(Math.random() - 0.5) * 140}px`);
+    heart.style.animationDuration = `${3.2 + Math.random() * 2.3}s`;
+    fragment.appendChild(heart);
+  }
+  floatingLayer.appendChild(fragment);
+  window.setTimeout(() => {
+    floatingLayer.innerHTML = '';
+  }, 3600);
+}
+
+function createSparkles(count = 10, x = 50, y = 50) {
+  const fragment = document.createDocumentFragment();
+  for (let index = 0; index < count; index += 1) {
+    const sparkle = document.createElement('div');
+    sparkle.className = 'sparkle';
+    sparkle.style.left = `${x + (Math.random() - 0.5) * 24}%`;
+    sparkle.style.top = `${y + (Math.random() - 0.5) * 24}%`;
+    sparkle.style.animationDelay = `${Math.random() * 0.25}s`;
+    fragment.appendChild(sparkle);
+  }
+  celebrationLayer.appendChild(fragment);
+  window.setTimeout(() => {
+    celebrationLayer.innerHTML = '';
+  }, 1000);
+}
+
+function createPetals(count = 24) {
+  const fragment = document.createDocumentFragment();
+  for (let index = 0; index < count; index += 1) {
+    const petal = document.createElement('div');
+    petal.className = 'petal';
+    petal.style.left = `${Math.random() * 100}%`;
+    petal.style.top = `${-8 - Math.random() * 8}vh`;
+    petal.style.width = `${6 + Math.random() * 5}px`;
+    petal.style.height = `${10 + Math.random() * 6}px`;
+    petal.style.opacity = `${0.45 + Math.random() * 0.4}`;
+    petal.style.setProperty('--drift', `${(Math.random() - 0.5) * 120}px`);
+    petal.style.setProperty('--fall-duration', `${6 + Math.random() * 5}s`);
+    petal.style.transform = `rotate(${Math.random() * 360}deg)`;
+    fragment.appendChild(petal);
+  }
+  petalLayer.appendChild(fragment);
+  window.setTimeout(() => {
+    petalLayer.innerHTML = '';
+  }, 12000);
+}
+
+function startPetals() {
+  const spawnLoop = () => {
+    createPetals(10);
+    window.setTimeout(spawnLoop, 700 + Math.random() * 500);
+  };
+  spawnLoop();
+}
+
+// --- Loading screen ---
+function initLoadingScreen() {
+  window.setTimeout(() => {
+    loadingScreen.classList.add('fade-out');
+    document.body.classList.add('loaded');
+    window.setTimeout(() => {
+      showSection('pin-section');
+    }, 800);
+  }, 3000);
+}
+
+// --- PIN flow ---
+function initPinFlow() {
+  pinForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const attemptedPin = pinInput.value.trim();
+
+    if (attemptedPin === '1111') {
+      state.pinCorrect = true;
+      setMessage(pinMessage, 'Welcome amorcito, I made this just for you ❤️', 'success');
+      pinForm.classList.add('success');
+      vibrate();
+      window.setTimeout(() => {
+        showSection('question-section');
+      }, 1400);
+    } else {
+      setMessage(pinMessage, 'Try again silly !', 'error');
+      pinInput.value = '';
+      pinInput.focus();
+      pinForm.classList.add('shake');
+      window.setTimeout(() => pinForm.classList.remove('shake'), 400);
+    }
+  });
+}
+
+// --- Question flow ---
+function initQuestionFlow() {
+  optionButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const answer = button.dataset.answer;
+      if (answer === 'pho') {
+        state.questionCorrect = true;
+        setMessage(questionMessage, 'Thats right, the very best first date ☹️❤️', 'success');
+        button.classList.add('correct');
+        vibrate();
+        window.setTimeout(() => {
+          showSection('puzzle-section');
+        }, 1400);
+      } else {
+        setMessage(questionMessage, 'Just say you hate me', 'error');
+        button.classList.add('wrong');
+        window.setTimeout(() => button.classList.remove('wrong'), 400);
+      }
+    });
+  });
+}
+
+// --- Puzzle flow ---
+function initPuzzleFlow() {
+  const imageSrc = 'assets/photo.jpg';
+  const pieceCount = 9;
+  const slotPositions = [];
+  let activeTile = null;
+  let activeOffsetX = 0;
+  let activeOffsetY = 0;
+  let activePointerId = null;
+  let placedCount = 0;
+  let boardReady = false;
+  let lastBoardWidth = 0;
+  let resizeFrame = null;
+
+  function buildBoard() {
+    puzzleBoard.innerHTML = '';
+    slotPositions.length = 0;
+    placedCount = 0;
+
+    const boardWidth = puzzleBoard.getBoundingClientRect().width || 320;
+    const slotSize = boardWidth / 3;
+    const pieceSize = slotSize - 8;
+
+    for (let index = 0; index < pieceCount; index += 1) {
+      const slot = document.createElement('div');
+      slot.className = 'puzzle-slot';
+      slot.dataset.slotIndex = String(index);
+      const row = Math.floor(index / 3);
+      const column = index % 3;
+      slot.style.width = `${pieceSize}px`;
+      slot.style.height = `${pieceSize}px`;
+      slot.style.left = `${column * slotSize + 4}px`;
+      slot.style.top = `${row * slotSize + 4}px`;
+      slotPositions.push({ index, left: slot.style.left, top: slot.style.top });
+      puzzleBoard.appendChild(slot);
+    }
+
+    for (let index = 0; index < pieceCount; index += 1) {
+      const piece = document.createElement('div');
+      piece.className = 'puzzle-tile';
+      piece.dataset.tileId = String(index);
+      piece.dataset.correctSlot = String(index);
+      piece.dataset.currentSlot = String(index);
+      piece.dataset.placed = 'false';
+      const row = Math.floor(index / 3);
+      const column = index % 3;
+      piece.style.backgroundImage = `url('${imageSrc}')`;
+      piece.style.backgroundRepeat = 'no-repeat';
+      piece.style.backgroundSize = `${pieceSize * 3}px ${pieceSize * 3}px`;
+      piece.style.backgroundPosition = `${-column * pieceSize}px ${-row * pieceSize}px`;
+      piece.style.width = `${pieceSize}px`;
+      piece.style.height = `${pieceSize}px`;
+
+      const slot = slotPositions[index];
+      const shuffleX = (Math.random() - 0.5) * slotSize * 0.24;
+      const shuffleY = (Math.random() - 0.5) * slotSize * 0.24;
+      piece.style.left = `${parseFloat(slot.left) + shuffleX}px`;
+      piece.style.top = `${parseFloat(slot.top) + shuffleY}px`;
+
+      piece.addEventListener('pointerdown', (event) => handlePointerDown(event, piece));
+      puzzleBoard.appendChild(piece);
+    }
+  }
+
+  function handlePointerDown(event, piece) {
+    if (piece.dataset.placed === 'true') {
+      return;
+    }
+
+    const boardRect = puzzleBoard.getBoundingClientRect();
+    const pieceRect = piece.getBoundingClientRect();
+    activeTile = piece;
+    activeOffsetX = event.clientX - pieceRect.left;
+    activeOffsetY = event.clientY - pieceRect.top;
+    activePointerId = event.pointerId;
+    piece.classList.add('dragging');
+    piece.setPointerCapture(activePointerId);
+
+    const moveHandler = (moveEvent) => {
+      if (!activeTile || activeTile !== piece) {
+        return;
+      }
+
+      const nextLeft = moveEvent.clientX - boardRect.left - activeOffsetX;
+      const nextTop = moveEvent.clientY - boardRect.top - activeOffsetY;
+      piece.style.left = `${clamp(nextLeft, 0, boardRect.width - piece.offsetWidth)}px`;
+      piece.style.top = `${clamp(nextTop, 0, boardRect.height - piece.offsetHeight)}px`;
+    };
+
+    const upHandler = () => {
+      if (!activeTile || activeTile !== piece) {
+        return;
+      }
+
+      const boardRectAfter = puzzleBoard.getBoundingClientRect();
+      const slotSize = boardRectAfter.width / 3;
+      const correctIndex = Number(piece.dataset.correctSlot);
+      const slot = slotPositions[correctIndex];
+      const slotLeft = parseFloat(slot.left);
+      const slotTop = parseFloat(slot.top);
+      const pieceCenterX = piece.getBoundingClientRect().left - boardRectAfter.left + piece.offsetWidth / 2;
+      const pieceCenterY = piece.getBoundingClientRect().top - boardRectAfter.top + piece.offsetHeight / 2;
+      const targetCenterX = slotLeft + slotSize / 2 + 4;
+      const targetCenterY = slotTop + slotSize / 2 + 4;
+      const distance = Math.hypot(pieceCenterX - targetCenterX, pieceCenterY - targetCenterY);
+      const snapThreshold = slotSize * 0.38;
+
+      if (distance <= snapThreshold) {
+        piece.style.left = `${slotLeft}px`;
+        piece.style.top = `${slotTop}px`;
+        piece.dataset.placed = 'true';
+        piece.dataset.currentSlot = String(correctIndex);
+        piece.classList.add('placed', 'snap-success');
+        piece.classList.remove('dragging');
+        placedCount += 1;
+        vibrate([22, 30, 22]);
+        createSparkles(8, (slotLeft / boardRectAfter.width) * 100, (slotTop / boardRectAfter.height) * 100);
+        window.setTimeout(() => piece.classList.remove('snap-success'), 360);
+        checkPuzzleSolved();
+      } else {
+        piece.classList.remove('dragging');
+      }
+
+      activeTile = null;
+      const capturedPointerId = activePointerId;
+      activePointerId = null;
+      if (capturedPointerId !== null && piece.hasPointerCapture(capturedPointerId)) {
+        piece.releasePointerCapture(capturedPointerId);
+      }
+      window.removeEventListener('pointermove', moveHandler);
+      window.removeEventListener('pointerup', upHandler);
+    };
+
+    window.addEventListener('pointermove', moveHandler);
+    window.addEventListener('pointerup', upHandler);
+  }
+
+  function checkPuzzleSolved() {
+    if (placedCount === pieceCount) {
+      state.puzzleSolved = true;
+      setMessage(puzzleMessage, 'I will always cherish our memories together 🫀', 'success');
+      vibrate([180, 80, 180]);
+      createSparkles(16, 50, 50);
+      createFloatingHearts(24);
+      window.setTimeout(() => {
+        showSection('playlist-section');
+      }, 2000);
+    }
+  }
+
+  function refreshBoard() {
+    const boardWidth = puzzleBoard.getBoundingClientRect().width || 0;
+    if (!boardWidth || (boardReady && boardWidth === lastBoardWidth)) {
+      return;
+    }
+    lastBoardWidth = boardWidth;
+    buildBoard();
+    boardReady = true;
+  }
+
+  window.addEventListener('resize', () => {
+    if (resizeFrame) {
+      window.cancelAnimationFrame(resizeFrame);
+    }
+    resizeFrame = window.requestAnimationFrame(refreshBoard);
+  });
+
+  refreshBoard();
+}
+
+// --- Playlist flow ---
+function initPlaylistFlow() {
+  playlistButton.addEventListener('click', () => {
+    state.playlistPlayed = true;
+    playlistButton.textContent = 'Perfect, let us continue';
+    window.setTimeout(() => {
+      showSection('letter-section');
+    }, 900);
+  });
+}
+
+// --- Letter typewriter ---
+function initLetterFlow() {
+  const letter = `To my Nishu,
+
+I miss you. There's no simpler way of putting it. I miss our moments together, our dinners where we'd look into each other and show each other just how much we love spending time together, I miss our walks to random errands where I'd sneak in looks because you're just that pretty, I miss our mornings together where we'd be late to whatever our plan was that day because we just NEEDED those extra 10 minutes of snuggling up to each other. I miss your company.
+
+Yet, even if you're over 10,000 km away, I don't think I've ever felt closer to you. We are still learning and growing together and I couldn't ask for anyone else to have done it with. You make me feel real.
+
+I was taking a walk the other day when I came across a nest, and a couple of birds warming each other up. The beautiful thing about it is that neither of them were sacrificing their warmth for the other, almost as if they didn't care about themselves to look out for each other. And I immediately thought to text you.
+
+I think of us the same way, always looking out for each other when things get hard.
+
+I'm hard you just sent me sexy pics wtf.
+
+Ok I lost my train of thought.
+
+Anyway,
+
+I hope this brightened your day up even if it was a little bit.
+
+I want you to know that I'm always here, always looking out for you and always choosing you.
+
+You're the love of my life and the woman I want to marry.
+
+You've changed me into someone better, someone more whole.
+
+I just hope I can do the same.
+
+I love you so very much.
+
+Siempre te amaré.
+
+Tu novio,
+
+Sabir ❤️`;
+
+  let index = 0;
+  let typingTimer = null;
+
+  function clearTypingTimer() {
+    if (typingTimer) {
+      window.clearTimeout(typingTimer);
+      typingTimer = null;
+    }
+  }
+
+  function typeLetter() {
+    clearTypingTimer();
+    letterText.textContent = '';
+    letterCursor.style.opacity = '1';
+    index = 0;
+
+    const typeNext = () => {
+      if (index >= letter.length) {
+        letterCursor.style.opacity = '1';
+        state.letterRevealed = true;
+        window.setTimeout(() => {
+          showSection('timer-section');
+        }, 1300);
+        return;
+      }
+
+      const char = letter[index];
+      letterText.textContent += char;
+      index += 1;
+
+      const pauseAfter = ['.', ',', '!', '?'];
+      const pause = pauseAfter.includes(char) ? 140 : 28;
+      typingTimer = window.setTimeout(typeNext, pause);
+    };
+
+    typeNext();
+  }
+
+  const letterSection = document.getElementById('letter-section');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        typeLetter();
+        observer.disconnect();
+      }
+    });
+  }, { threshold: 0.45 });
+
+  observer.observe(letterSection);
+}
+
+// --- Relationship timer ---
+function initTimerFlow() {
+  const target = new Date(2025, 10, 11, 13, 0, 0);
+  const updateTimer = () => {
+    const now = new Date();
+    const diff = now - target;
+
+    const yearMs = 1000 * 60 * 60 * 24 * 365.25;
+    const monthMs = yearMs / 12;
+    const dayMs = 1000 * 60 * 60 * 24;
+    const hourMs = 1000 * 60 * 60;
+    const minuteMs = 1000 * 60;
+    const secondMs = 1000;
+
+    const years = Math.floor(diff / yearMs);
+    const months = Math.floor((diff % yearMs) / monthMs);
+    const days = Math.floor((diff % monthMs) / dayMs);
+    const hours = Math.floor((diff % dayMs) / hourMs);
+    const minutes = Math.floor((diff % hourMs) / minuteMs);
+    const seconds = Math.floor((diff % minuteMs) / secondMs);
+
+    document.getElementById('years').textContent = String(years).padStart(2, '0');
+    document.getElementById('months').textContent = String(months).padStart(2, '0');
+    document.getElementById('days').textContent = String(days).padStart(2, '0');
+    document.getElementById('hours').textContent = String(hours).padStart(2, '0');
+    document.getElementById('minutes').textContent = String(minutes).padStart(2, '0');
+    document.getElementById('seconds').textContent = String(seconds).padStart(2, '0');
+  };
+
+  updateTimer();
+  window.setInterval(updateTimer, 1000);
+}
+
+// --- Final reveal ---
+function initFinalFlow() {
+  finalButton.addEventListener('click', () => {
+    state.finalOpened = true;
+    finalMessage.classList.add('show');
+    createFloatingHearts(24);
+    createSparkles(14, 50, 50);
+    vibrate([220, 90, 220]);
+    window.setTimeout(() => {
+      document.body.classList.add('ending-stage');
+      showSection('ending-section');
+    }, 2800);
+  });
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
+// --- Bootstrapping ---
+document.addEventListener('DOMContentLoaded', () => {
+  initLoadingScreen();
+  initPinFlow();
+  initQuestionFlow();
+  initPuzzleFlow();
+  initPlaylistFlow();
+  initLetterFlow();
+  initTimerFlow();
+  initFinalFlow();
+  startPetals();
+});
